@@ -1,0 +1,69 @@
+name: CodeQL SAST comparison
+
+on:
+  push:
+    branches:
+      - codex/sast-codeql-nuwa
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: c-cpp
+          build-mode: manual
+          queries: security-and-quality
+      - name: Build OpenSSL CLI and extract the standalone fixture
+        run: |
+          perl Configure linux-x86_64 no-asm -fcommon
+          make -j2 build_apps
+          cc -std=c89 -O0 -c tools/sast-fixtures/memory_cases.c -o "$RUNNER_TEMP/memory_cases.o"
+      - uses: github/codeql-action/analyze@v4
+        with:
+          output: codeql-results
+          upload: never
+          upload-database: false
+      - name: Summarize findings on the changed C files
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from urllib.parse import unquote
+
+          files = ('apps/rand.c', 'tools/sast-fixtures/memory_cases.c')
+          findings = {name: [] for name in files}
+          sarif_files = sorted(Path('codeql-results').glob('*.sarif'))
+          if not sarif_files:
+              raise SystemExit('CodeQL did not produce SARIF')
+          for sarif in sarif_files:
+              for run in json.loads(sarif.read_text(encoding='utf-8'))['runs']:
+                  for result in run.get('results', []):
+                      for location in result.get('locations', []):
+                          physical = location.get('physicalLocation', {})
+                          uri = unquote(physical.get('artifactLocation', {}).get('uri', ''))
+                          for name in files:
+                              if uri == name or uri.endswith('/' + name):
+                                  line = physical.get('region', {}).get('startLine', 1)
+                                  findings[name].append((line, result['ruleId']))
+
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+              print('## CodeQL findings on changed C files', file=summary)
+              for name, matches in findings.items():
+                  print(f'- `{name}` ({len(matches)})', file=summary)
+                  print(f'::notice file={name},title=CodeQL finding count::{len(matches)}')
+                  for line, rule in sorted(matches):
+                      print(f'  - Line {line} `{rule}`', file=summary)
+                      print(f'::notice file={name},line={line},title=CodeQL finding::{rule}')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codeql-sarif
+          path: codeql-results/*.sarif
+          if-no-files-found: error

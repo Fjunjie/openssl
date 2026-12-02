@@ -55,8 +55,10 @@
 
 #include "apps.h"
 
-#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <openssl/bio.h>
@@ -131,13 +133,16 @@ int MAIN(int argc, char **argv)
                 hex = 1;
             else
                 badopt = 1;
-        } else if (isdigit((unsigned char)argv[i][0])) {
-            if (num < 0) {
-                r = sscanf(argv[i], "%d", &num);
-                if (r == 0 || num < 0)
-                    badopt = 1;
-            } else
+        } else if (num < 0 && argv[i][0] >= '0' && argv[i][0] <= '9') {
+            char *end;
+            long count;
+
+            errno = 0;
+            count = strtol(argv[i], &end, 10);
+            if (errno == ERANGE || *end != '\0' || count > INT_MAX)
                 badopt = 1;
+            else
+                num = (int)count;
         } else
             badopt = 1;
     }
@@ -160,6 +165,8 @@ int MAIN(int argc, char **argv)
                    LIST_SEPARATOR_CHAR, LIST_SEPARATOR_CHAR);
         BIO_printf(bio_err, "-base64               - base64 encode output\n");
         BIO_printf(bio_err, "-hex                  - hex encode output\n");
+        BIO_printf(bio_err, "num                   - decimal byte count (0 to %d)\n",
+                   INT_MAX);
         goto err;
     }
 #ifndef OPENSSL_NO_ENGINE
