@@ -40,7 +40,7 @@ jobs:
           from pathlib import Path
           from urllib.parse import unquote
 
-          files = ('apps/errstr.c', 'apps/rand.c', *sorted(
+          files = ('apps/errstr.c', 'apps/rand.c', 'crypto/bio/bss_file.c', *sorted(
               path.as_posix()
               for path in Path('tools/sast-fixtures').glob('*.c')
           ))

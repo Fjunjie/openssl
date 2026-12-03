@@ -372,9 +372,9 @@ static long MS_CALLBACK file_ctrl(BIO *b, int cmd, long num, void *ptr)
         break;
     case BIO_CTRL_FLUSH:
         if (b->flags & BIO_FLAGS_UPLINK)
-            UP_fflush(b->ptr);
+            ret = UP_fflush(b->ptr) == 0;
         else
-            fflush((FILE *)b->ptr);
+            ret = fflush(fp) == 0;
         break;
     case BIO_CTRL_DUP:
         ret = 1;
