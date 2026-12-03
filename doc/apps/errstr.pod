@@ -6,7 +6,7 @@ errstr - lookup error codes
 
 =head1 SYNOPSIS
 
-B<openssl errstr> [B<-stats>] I<hex_error_code> ...
+B<openssl errstr> [B<-stats>] [B<-reason>] I<hex_error_code> ...
 
 B<openssl errstr> B<-h>
 
@@ -27,6 +27,11 @@ an invalid suffix or an out-of-range value is rejected.
 =item B<-stats>
 
 print error string table statistics before decoding any error codes.
+
+=item B<-reason>
+
+Print only the reason text for each error code. An unknown reason is shown
+as C<reason(N)>, where I<N> is the decimal reason number.
 
 =item B<-h>, B<--help>
 

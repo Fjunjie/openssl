@@ -71,6 +71,9 @@
 
 int MAIN(int, char **);
 
+static const char usage[] =
+    "usage: errstr [-stats] [-reason] <hex-error-code> ...\n";
+
 static int parse_error_code(const char *text, unsigned long *code)
 {
     char *end;
@@ -86,6 +89,7 @@ static int parse_error_code(const char *text, unsigned long *code)
 int MAIN(int argc, char **argv)
 {
     int i, ret = 0;
+    int stats = 0, reason_only = 0;
     char buf[256];
     unsigned long l;
 
@@ -99,11 +103,20 @@ int MAIN(int argc, char **argv)
 
     if (argc == 2 && (strcmp(argv[1], "-h") == 0 ||
                       strcmp(argv[1], "--help") == 0)) {
-        printf("usage: errstr [-stats] <hex-error-code> ...\n");
+        fputs(usage, stdout);
         goto end;
     }
 
-    if ((argc > 1) && (strcmp(argv[1], "-stats") == 0)) {
+    for (i = 1; i < argc; i++) {
+        if (!stats && strcmp(argv[i], "-stats") == 0)
+            stats = 1;
+        else if (!reason_only && strcmp(argv[i], "-reason") == 0)
+            reason_only = 1;
+        else
+            break;
+    }
+
+    if (stats) {
         BIO *out = NULL;
 
         out = BIO_new(BIO_s_file());
@@ -121,17 +134,24 @@ int MAIN(int argc, char **argv)
         }
         if (out != NULL)
             BIO_free_all(out);
-        argc--;
-        argv++;
     }
 
-    for (i = 1; i < argc; i++) {
+    for (; i < argc; i++) {
         if (parse_error_code(argv[i], &l)) {
-            ERR_error_string_n(l, buf, sizeof buf);
-            printf("%s\n", buf);
+            if (reason_only) {
+                const char *reason = ERR_reason_error_string(l);
+
+                if (reason != NULL)
+                    printf("%s\n", reason);
+                else
+                    printf("reason(%d)\n", ERR_GET_REASON(l));
+            } else {
+                ERR_error_string_n(l, buf, sizeof buf);
+                printf("%s\n", buf);
+            }
         } else {
             printf("%s: bad error code\n", argv[i]);
-            printf("usage: errstr [-stats] <hex-error-code> ...\n");
+            fputs(usage, stdout);
             ret++;
         }
     }

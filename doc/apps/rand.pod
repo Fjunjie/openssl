@@ -31,6 +31,7 @@ seeding was obtained from these sources.
 =item B<-out> I<file>
 
 Write to I<file> instead of standard output.
+The command returns a nonzero status if it cannot write or flush its output.
 
 =item B<-rand> I<file(s)>
 

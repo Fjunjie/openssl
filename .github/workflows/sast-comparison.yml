@@ -19,11 +19,14 @@ jobs:
           languages: c-cpp
           build-mode: manual
           queries: security-and-quality
-      - name: Build OpenSSL CLI and extract the standalone fixture
+      - name: Build OpenSSL CLI and extract the standalone fixtures
         run: |
           perl Configure linux-x86_64 no-asm -fcommon
           make -j2 build_apps
-          cc -std=c89 -O0 -c tools/sast-fixtures/memory_cases.c -o "$RUNNER_TEMP/memory_cases.o"
+          for source in tools/sast-fixtures/*.c; do
+            object=$(basename "${source%.c}").o
+            cc -std=c89 -O0 -c "$source" -o "$RUNNER_TEMP/$object"
+          done
       - uses: github/codeql-action/analyze@v4
         with:
           output: codeql-results
@@ -37,7 +40,10 @@ jobs:
           from pathlib import Path
           from urllib.parse import unquote
 
-          files = ('apps/rand.c', 'tools/sast-fixtures/memory_cases.c')
+          files = ('apps/errstr.c', 'apps/rand.c', *sorted(
+              path.as_posix()
+              for path in Path('tools/sast-fixtures').glob('*.c')
+          ))
           findings = {name: [] for name in files}
           sarif_files = sorted(Path('codeql-results').glob('*.sarif'))
           if not sarif_files:

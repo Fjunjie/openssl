@@ -212,23 +212,31 @@ int MAIN(int argc, char **argv)
         r = RAND_bytes(buf, chunk);
         if (r <= 0)
             goto err;
-        if (!hex)
-            BIO_write(out, buf, chunk);
-        else {
-            for (i = 0; i < chunk; i++)
-                BIO_printf(out, "%02x", buf[i]);
+        if (!hex) {
+            if (BIO_write(out, buf, chunk) != chunk)
+                goto output_err;
+        } else {
+            for (i = 0; i < chunk; i++) {
+                if (BIO_printf(out, "%02x", buf[i]) <= 0)
+                    goto output_err;
+            }
         }
         num -= chunk;
     }
-    if (hex)
-        BIO_puts(out, "\n");
-    (void)BIO_flush(out);
+    if (hex && BIO_puts(out, "\n") <= 0)
+        goto output_err;
+    if (BIO_flush(out) <= 0)
+        goto output_err;
 
     app_RAND_write_file(NULL, bio_err);
     ret = 0;
+    goto end;
 
+ output_err:
+    BIO_puts(bio_err, "rand: unable to write random output\n");
  err:
     ERR_print_errors(bio_err);
+ end:
     if (out)
         BIO_free_all(out);
     apps_shutdown();
